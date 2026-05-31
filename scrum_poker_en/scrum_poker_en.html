@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Scrum Poker</title>
+<script defer="" src="./scripts/alpine.min.js"></script>
+<script src="./scripts/peerjs.min.js"></script>
+<script src="./scripts/qrcode.min.js"></script>
+<link href="css/styles.css" rel="stylesheet"/></head>
+<body x-data="pokerApp()">
+<main>
+<template x-if="!joined">
+<div class="setup-container">
+<div class="setup-card">
+<div class="text-center mb-8">
+<div class="setup-logo">👕</div>
+<h2 class="setup-title">Scrum Poker</h2>
+</div>
+<div class="space-y-5">
+<div>
+<label class="input-label">Your Name</label>
+<input class="input-field" placeholder="Name..." type="text" x-model="userName"/>
+</div>
+<div class="grid-2">
+<button :disabled="!userName" @click="createRoom" class="btn btn-indigo">
+                                Create Room
+                            </button>
+<button @click="isJoining = !isJoining" class="btn btn-outline">
+                                Join Room
+                            </button>
+</div>
+<div class="pt-4 space-y-3" x-show="isJoining" x-transition="">
+<input class="input-field uppercase" placeholder="Room Code" type="text" x-model="joinId"/>
+<button :disabled="!joinId || !userName" @click="joinRoom" class="btn btn-dark">
+                                Connect
+                            </button>
+</div>
+</div>
+</div>
+</div>
+</template>
+<template x-if="joined">
+<div class="space-y-8">
+<div class="top-bar">
+<div class="flex-gap-2" style="align-items: center;">
+<div class="room-badge">
+                            ROOM: <span x-text="roomId"></span>
+</div>
+<button @click="showInvite = !showInvite" class="link-btn">
+                             Invitation Link 🔗
+                        </button>
+</div>
+<button @click="leaveRoom" class="btn-leave">
+                        Leave
+                    </button>
+</div>
+<div class="invite-panel" x-cloak="" x-show="showInvite" x-transition="">
+<div id="qrcode"></div>
+<div class="invite-right">
+<p class="player-name" style="text-align: left; margin-bottom: 0.5rem;">Share link:</p>
+<div class="flex-gap-2">
+<input :value="getInviteUrl()" class="input-field" readonly="" style="padding: 0.75rem; font-size: 0.875rem;" type="text"/>
+<button @click="copyLink" class="btn btn-indigo" style="padding: 0 1.5rem;">Copy</button>
+</div>
+</div>
+</div>
+<div class="players-grid">
+<template :key="p.id" x-for="p in players">
+<div class="player-wrapper">
+<template x-if="isHost &amp;&amp; p.id !== peer.id">
+<button @click="kickPlayer(p.id)" class="kick-btn">✕</button>
+</template>
+<div class="perspective">
+<div :class="revealed ? 'is-flipped' : ''" class="card-inner">
+<div :class="p.voted ? 'voted' : ''" class="backface-hidden card-front">
+<div class="voted-check" x-show="p.voted">✓</div>
+<div class="voted-dots" x-show="!p.voted">...</div>
+</div>
+<div class="backface-hidden card-back rotate-y-180">
+<span x-text="p.vote || '?'"></span>
+</div>
+</div>
+</div>
+<span class="player-name" x-text="p.name"></span>
+</div>
+</template>
+</div>
+<div class="bottom-bar-fixed">
+<div class="bottom-bar-content">
+<div class="host-actions">
+<template x-if="isHost">
+<div class="host-actions">
+<button @click="revealVotes" class="btn-reveal">Reveal</button>
+<button @click="resetGame" class="btn-reset">Reset</button>
+</div>
+</template>
+<template x-if="!isHost">
+<span class="wait-text">Waiting for host to reveal...</span>
+</template>
+</div>
+<div class="sizes-container">
+<template x-for="size in sizes">
+<button :class="myVote === size ? 'active' : ''" :disabled="revealed" @click="castVote(size)" class="size-card" x-text="size"></button>
+</template>
+</div>
+</div>
+</div>
+</div>
+</template>
+</main>
+<script src="js/script.js"></script>
+<div id="privacy-block" style="max-width:900px;margin:48px auto 32px;padding:0 16px;font-family:system-ui,-apple-system,sans-serif;color:#475569;">
+<button id="privacy-toggle" onclick="(function(){var d=document.getElementById('privacy-content');var b=document.getElementById('privacy-toggle');var open=d.style.display!=='none';d.style.display=open?'none':'block';b.textContent=open?'Show privacy policy ▾':'Hide privacy policy ▴';})()" style="background:transparent;border:1px solid #cbd5e1;color:#475569;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:14px;" type="button">Show privacy policy ▾</button>
+<div id="privacy-content" style="display:none;margin-top:16px;padding:20px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;font-size:14px;line-height:1.6;">
+<h3 style="margin:0 0 12px;font-size:16px;color:#0f172a;">Special feature of Scrum Poker (Peer-to-Peer &amp; WebRTC)</h3>
+<p>When you use Scrum Poker (regardless of whether as host or participant), a few technical special features apply. Here too: I do not want your data, but the technology requires a few logistical tricks.</p>
+<p><strong>Direct connection (Peer-to-Peer):</strong> The session connects the browsers of the participants directly with the browser of the host (via WebRTC). In order for the data (cards, votes, results) to flow, the participating browsers must exchange their public IP addresses with one another. You therefore disclose your IP address to the other participants at this moment.</p>
+<p><strong>Connection mediation (Signaling, STUN &amp; TURN):</strong> So that the browsers can find each other at all in the big, wide internet, they use my server (nicohartmann.dev) as a digital matchmaker.</p>
+<ul style="margin:8px 0 8px 20px;padding:0;">
+<li><strong>Signaling:</strong> Your browser briefly reports to the server in order to find the room.</li>
+<li><strong>STUN/TURN fallback:</strong> Sometimes strict routers (e.g. in mobile networks or company Wi-Fi) prevent a direct connection. In this case, the data stream runs encrypted via my server, which only passes the packets along (Relay).</li>
+</ul>
+<p><strong>What is stored?</strong> Nothing permanent. Nicknames and votes exist exclusively in the volatile main memory of your browser and the host browser. As soon as the session is ended or the tab is closed, the phantom is over. No log files are written on the server for the mediation.</p>
+</div>
+</div>
+</body>
+</html>

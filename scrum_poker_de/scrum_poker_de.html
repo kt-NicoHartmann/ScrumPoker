@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+
+<html lang="de">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Scrum Poker</title>
+<script defer="" src="./scripts/alpine.min.js"></script>
+<script src="./scripts/peerjs.min.js"></script>
+<script src="./scripts/qrcode.min.js"></script>
+<link href="css/styles.css" rel="stylesheet"/>
+</head>
+<body x-data="pokerApp()">
+<main>
+<template x-if="!joined">
+<div class="setup-container">
+<div class="setup-card">
+<div class="text-center mb-8">
+<div class="setup-logo">👕</div>
+<h2 class="setup-title">Scrum Poker</h2>
+</div>
+<div class="space-y-5">
+<div>
+<label class="input-label">Dein Name</label>
+<input class="input-field" placeholder="Name..." type="text" x-model="userName"/>
+</div>
+<div class="grid-2">
+<button :disabled="!userName" @click="createRoom" class="btn btn-indigo">
+                                Raum erstellen
+                            </button>
+<button @click="isJoining = !isJoining" class="btn btn-outline">
+                                Raum beitreten
+                            </button>
+</div>
+<div class="pt-4 space-y-3" x-show="isJoining" x-transition="">
+<input class="input-field uppercase" placeholder="Raum-Code" type="text" x-model="joinId"/>
+<button :disabled="!joinId || !userName" @click="joinRoom" class="btn btn-dark">
+                                Verbinden
+                            </button>
+</div>
+</div>
+</div>
+</div>
+</template>
+<template x-if="joined">
+<div class="space-y-8">
+<div class="top-bar">
+<div class="flex-gap-2" style="align-items: center;">
+<div class="room-badge">
+                            RAUM: <span x-text="roomId"></span>
+</div>
+<button @click="showInvite = !showInvite" class="link-btn">
+                             Einladungslink 🔗
+                        </button>
+</div>
+<button @click="leaveRoom" class="btn-leave">
+                        Verlassen
+                    </button>
+</div>
+<div class="invite-panel" x-cloak="" x-show="showInvite" x-transition="">
+<div id="qrcode"></div>
+<div class="invite-right">
+<p class="player-name" style="text-align: left; margin-bottom: 0.5rem;">Link teilen:</p>
+<div class="flex-gap-2">
+<input :value="getInviteUrl()" class="input-field" readonly="" style="padding: 0.75rem; font-size: 0.875rem;" type="text"/>
+<button @click="copyLink" class="btn btn-indigo" style="padding: 0 1.5rem;">Kopieren</button>
+</div>
+</div>
+</div>
+<div class="players-grid">
+<template :key="p.id" x-for="p in players">
+<div class="player-wrapper">
+<template x-if="isHost &amp;&amp; p.id !== peer.id">
+<button @click="kickPlayer(p.id)" class="kick-btn">✕</button>
+</template>
+<div class="perspective">
+<div :class="revealed ? 'is-flipped' : ''" class="card-inner">
+<div :class="p.voted ? 'voted' : ''" class="backface-hidden card-front">
+<div class="voted-check" x-show="p.voted">✓</div>
+<div class="voted-dots" x-show="!p.voted">...</div>
+</div>
+<div class="backface-hidden card-back rotate-y-180">
+<span x-text="p.vote || '?'"></span>
+</div>
+</div>
+</div>
+<span class="player-name" x-text="p.name"></span>
+</div>
+</template>
+</div>
+<div class="bottom-bar-fixed">
+<div class="bottom-bar-content">
+<div class="host-actions">
+<template x-if="isHost">
+<div class="host-actions">
+<button @click="revealVotes" class="btn-reveal">Aufdecken</button>
+<button @click="resetGame" class="btn-reset">Reset</button>
+</div>
+</template>
+<template x-if="!isHost">
+<span class="wait-text">Warte auf Host zum Aufdecken...</span>
+</template>
+</div>
+<div class="sizes-container">
+<template x-for="size in sizes">
+<button :class="myVote === size ? 'active' : ''" :disabled="revealed" @click="castVote(size)" class="size-card" x-text="size"></button>
+</template>
+</div>
+</div>
+</div>
+</div>
+</template>
+</main>
+<script src="js/script.js"></script>
+<!-- Datenschutz-Hinweis (Peer-to-Peer & WebRTC) -->
+<div id="privacy-block" style="max-width:900px;margin:48px auto 32px;padding:0 16px;font-family:system-ui,-apple-system,sans-serif;color:#475569;">
+<button id="privacy-toggle" onclick="(function(){var d=document.getElementById('privacy-content');var b=document.getElementById('privacy-toggle');var open=d.style.display!=='none';d.style.display=open?'none':'block';b.textContent=open?'Datenschutz anzeigen ▾':'Datenschutz ausblenden ▴';})()" style="background:transparent;border:1px solid #cbd5e1;color:#475569;padding:8px 16px;border-radius:8px;cursor:pointer;font-size:14px;" type="button">Datenschutz anzeigen ▾</button>
+<div id="privacy-content" style="display:none;margin-top:16px;padding:20px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;font-size:14px;line-height:1.6;">
+<h3 style="margin:0 0 12px;font-size:16px;color:#0f172a;">Besonderheit beim Scrum Poker (Peer-to-Peer &amp; WebRTC)</h3>
+<p>Wenn du das Scrum Poker nutzt (egal ob als Host oder Teilnehmer), gelten ein paar technische Besonderheiten. Auch hier gilt: Ich will deine Daten nicht, aber die Technik verlangt ein paar logistische Kniffe.</p>
+<p><strong>Direkte Verbindung (Peer-to-Peer):</strong> Die Session verbindet die Browser der Teilnehmer direkt mit dem Browser des Hosts (via WebRTC). Damit die Daten (Karten, Stimmen, Ergebnisse) fließen können, müssen die beteiligten Browser untereinander ihre öffentlichen IP-Adressen austauschen. Du legst deine IP-Adresse in diesem Moment also gegenüber den anderen Teilnehmern offen.</p>
+<p><strong>Verbindungsvermittlung (Signaling, STUN &amp; TURN):</strong> Damit sich die Browser im großen, weiten Internet überhaupt finden, nutzen sie meinen Server (nicohartmann.dev) als digitalen Heiratsvermittler.</p>
+<ul style="margin:8px 0 8px 20px;padding:0;">
+<li><strong>Signaling:</strong> Dein Browser meldet sich kurz beim Server, um den Raum zu finden.</li>
+<li><strong>STUN/TURN-Fallback:</strong> Manchmal verhindern strenge Router (z. B. im Mobilfunknetz oder Firmen-WLAN) eine direkte Verbindung. In diesem Fall läuft der Datenstrom verschlüsselt über meinen Server, der die Pakete nur weiterreicht (Relay).</li>
+</ul>
+<p><strong>Was wird gespeichert?</strong> Nichts Dauerhaftes. Nicknames und Abstimmungen existieren ausschließlich im flüchtigen Arbeitsspeicher deines Browsers und des Host-Browsers. Sobald die Session beendet oder der Tab geschlossen wird, ist der Spuk vorbei. Auf dem Server werden für die Vermittlung keine Logfiles geschrieben.</p>
+</div>
+</div>
+</body></html>
