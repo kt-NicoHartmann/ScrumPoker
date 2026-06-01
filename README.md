@@ -39,7 +39,7 @@ git clone https://github.com/kt-NicoHartmann/ScrumPoker.git
 **2. Open the Project**
 Navigate into the project directory and open the HTML file in your preferred web browser.
 ```bash
-cd ScrumPoker
+cd ScrumPoker/scrum_poker_en/
 # On macOS/Linux:
 open scrum_poker_en.html
 # On Windows:
