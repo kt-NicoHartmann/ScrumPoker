@@ -1,38 +1,41 @@
 // ── FETCH DYNAMIC TURN CREDENTIALS ────────────────────────────────────
-        async function fetchIceServers() {
-            try {
-                // Fetches the time-limited credentials from your Node.js backend via Nginx
-                const response = await fetch('https://nicohartmann.dev/api/get-ice-credentials');
-                const data = await response.json();
-                
-                return [
-                    { urls: 'stun:nicohartmann.dev:3478' },
-                    { 
-                        urls: 'turn:nicohartmann.dev:3478', 
-                        username: data.username, 
-                        credential: data.credential 
-                    }
-                ];
-            } catch (error) {
-                console.error("Error loading TURN credentials, falling back to STUN:", error);
-                // Fallback: If the Node backend is offline, at least try STUN
-                return [{ urls: 'stun:nicohartmann.dev:3478' }];
-            }
-        }
+async function fetchIceServers() {
+    try {
+        // Fetches the time-limited credentials from your Node.js backend via Nginx
+        const response = await fetch('https://nicohartmann.dev/api/get-ice-credentials');
+        const data = await response.json();
 
-        // Helper function to create Peer configuration
-        function createPeerConfig(iceServers) {
-            return {
-                host: 'nicohartmann.dev',
-                port: 443,
-                path: '/litequiz', // Uses the proxy path defined in your Nginx config
-                secure: true,              
-                debug: 1,                  
-                config: {
-                    iceServers: iceServers
-                }
-            };
+        return [{
+                urls: 'stun:nicohartmann.dev:3478'
+            },
+            {
+                urls: 'turn:nicohartmann.dev:3478',
+                username: data.username,
+                credential: data.credential
+            }
+        ];
+    } catch (error) {
+        console.error("Error loading TURN credentials, falling back to STUN:", error);
+        // Fallback: If the Node backend is offline, at least try STUN
+        return [{
+            urls: 'stun:nicohartmann.dev:3478'
+        }];
+    }
+}
+
+// Helper function to create Peer configuration
+function createPeerConfig(iceServers) {
+    return {
+        host: 'nicohartmann.dev',
+        port: 443,
+        path: '/litequiz', // Uses the proxy path defined in your Nginx config
+        secure: true,
+        debug: 1,
+        config: {
+            iceServers: iceServers
         }
+    };
+}
 
 function pokerApp() {
     return {
@@ -68,7 +71,12 @@ function pokerApp() {
             if (!this.userName) return;
             this.isHost = true;
             this.roomId = Math.random().toString(36).substring(2, 7).toUpperCase();
-            this.players = [{ id: '__host__', name: this.userName, voted: false, vote: null }];
+            this.players = [{
+                id: '__host__',
+                name: this.userName,
+                voted: false,
+                vote: null
+            }];
 
             const iceServers = await fetchIceServers();
             const peerConfig = createPeerConfig(iceServers);
@@ -106,7 +114,9 @@ function pokerApp() {
             this.peer = new Peer(undefined, peerConfig);
 
             this.peer.on('open', () => {
-                this.hostConn = this.peer.connect(this.roomId, { reliable: true });
+                this.hostConn = this.peer.connect(this.roomId, {
+                    reliable: true
+                });
 
                 // Abort if the host doesn't respond in time
                 const timeout = setTimeout(() => {
@@ -115,7 +125,10 @@ function pokerApp() {
 
                 this.hostConn.on('open', () => {
                     clearTimeout(timeout);
-                    this.hostConn.send({ type: 'join', name: this.userName });
+                    this.hostConn.send({
+                        type: 'join',
+                        name: this.userName
+                    });
                     this.joined = true;
                     this.$nextTick(() => this.generateQR());
                 });
@@ -141,13 +154,22 @@ function pokerApp() {
                 if (data.type === 'join') {
                     // Ignore duplicate connections from the same peer
                     if (this.players.find(p => p.id === conn.peer)) return;
-                    this.players.push({ id: conn.peer, name: data.name, voted: false, vote: null });
+                    this.players.push({
+                        id: conn.peer,
+                        name: data.name,
+                        voted: false,
+                        vote: null
+                    });
                     this.conns.push(conn);
                     this.broadcastState();
                 }
                 if (data.type === 'vote') {
                     const p = this.players.find(x => x.id === conn.peer);
-                    if (p) { p.voted = true; p.vote = data.vote; this.broadcastState(); }
+                    if (p) {
+                        p.voted = true;
+                        p.vote = data.vote;
+                        this.broadcastState();
+                    }
                 }
             });
             conn.on('close', () => {
@@ -168,9 +190,14 @@ function pokerApp() {
             this.revealed = false;
             this.myVote = null;
             this.average = null;
-            this.players.forEach(p => { p.voted = false; p.vote = null; });
+            this.players.forEach(p => {
+                p.voted = false;
+                p.vote = null;
+            });
             this.broadcastState();
-            this.broadcast({ type: 'reset_client' });
+            this.broadcast({
+                type: 'reset_client'
+            });
         },
 
         kickPlayer(id) {
@@ -184,7 +211,10 @@ function pokerApp() {
                 .map(p => p.vote)
                 .filter(v => v !== null && v !== '?' && v !== '☕')
                 .map(v => parseFloat(v));
-            if (!valid.length) { this.average = 'N/A'; return; }
+            if (!valid.length) {
+                this.average = 'N/A';
+                return;
+            }
             this.average = (valid.reduce((a, b) => a + b, 0) / valid.length)
                 .toFixed(1).replace('.0', '');
         },
@@ -192,10 +222,17 @@ function pokerApp() {
         broadcastState() {
             // Hide actual votes from clients until revealed
             const list = this.players.map(p => ({
-                id: p.id, name: p.name, voted: p.voted,
+                id: p.id,
+                name: p.name,
+                voted: p.voted,
                 vote: this.revealed ? p.vote : null
             }));
-            this.broadcast({ type: 'state', players: list, revealed: this.revealed, average: this.average });
+            this.broadcast({
+                type: 'state',
+                players: list,
+                revealed: this.revealed,
+                average: this.average
+            });
         },
 
         // ── Participant logic ────────────────────────────────────────────────
@@ -216,15 +253,24 @@ function pokerApp() {
             if (this.isHost) {
                 // Host updates state directly without going through the network
                 const p = this.players.find(x => x.id === '__host__');
-                if (p) { p.voted = true; p.vote = size; this.broadcastState(); }
+                if (p) {
+                    p.voted = true;
+                    p.vote = size;
+                    this.broadcastState();
+                }
             } else {
-                this.hostConn.send({ type: 'vote', vote: size });
+                this.hostConn.send({
+                    type: 'vote',
+                    vote: size
+                });
             }
         },
 
         // ── Utilities ────────────────────────────────────────────────────────
         broadcast(msg) {
-            this.conns.forEach(c => { if (c.open) c.send(msg); });
+            this.conns.forEach(c => {
+                if (c.open) c.send(msg);
+            });
         },
 
         getInviteUrl() {
@@ -235,7 +281,11 @@ function pokerApp() {
             const el = document.getElementById('qrcode');
             if (!el) return;
             el.innerHTML = '';
-            new QRCode(el, { text: this.getInviteUrl(), width: 140, height: 140 });
+            new QRCode(el, {
+                text: this.getInviteUrl(),
+                width: 140,
+                height: 140
+            });
         },
 
         copyLink() {
